@@ -44,3 +44,4 @@ Thumbs.db
 
 # Kubernetes secrets
 deploy/k8s/secrets.env
+*.tsbuildinfo
