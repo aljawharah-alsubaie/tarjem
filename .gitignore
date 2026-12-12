@@ -1,0 +1,43 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Secrets — never commit these
+.env
+.env.*
+!.env.example
+
+# Local data
+*.db
+data/
+storage/
+uploads/
+evaluation/results/
+evaluation/data/
+
+# Personal recordings
+*.m4a
+*.mp3
+*.wav
+*.ogg
+*.flac
+experiments/result*.txt
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+next-env.d.ts
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
