@@ -1,0 +1,8 @@
+{"recording": "meeting-demo", "question": "متى موعد تسليم المشروع؟", "answer": "نهاية الشهر", "start": 9.5, "end": 15.0}
+{"recording": "meeting-demo", "question": "مين المسؤول عن قاعدة البيانات؟", "answer": "مشاعل", "start": 15.0, "end": 21.0}
+{"recording": "meeting-demo", "question": "كم نسبة تغطية الاختبارات المطلوبة؟", "answer": "ثمانين بالمية", "start": 21.0, "end": 27.0}
+{"recording": "meeting-demo", "question": "وش المشكلة اللي في الخادم؟", "answer": "سرعة الخادم لما يرفع المستخدم ملف كبير", "start": 27.0, "end": 33.5}
+{"recording": "meeting-demo", "question": "وش الحل المقترح لمشكلة السرعة؟", "answer": "ننقل المعالجة للخلفية ونستخدم طابور مهام", "start": 33.5, "end": 40.0}
+{"recording": "meeting-demo", "question": "كم الميزانية للاستضافة؟", "answer": "خمسمية ريال بالشهر", "start": 40.0, "end": 46.0}
+{"recording": "meeting-demo", "question": "متى الاجتماع الجاي؟", "answer": "يوم الأحد الساعة عشرة الصباح", "start": 46.0, "end": 52.0}
+{"recording": "meeting-demo", "question": "مين فاز بمباراة الأمس؟", "answer": null}
