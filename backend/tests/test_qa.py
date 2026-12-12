@@ -38,6 +38,15 @@ def test_search_terms_drop_stopwords_and_prefixes():
     assert "وش" not in terms and "الموعد" in terms and "موعد" in terms
 
 
+def test_light_stem_removes_prefixes():
+    from app.qa.retriever import light_stem
+
+    assert light_stem("للاختبارات") == "اختبارات"
+    assert light_stem("الاختبارات") == "اختبارات"
+    assert light_stem("والمشروع") == "مشروع"
+    assert light_stem("ولد") == "ولد"  # too short to strip
+
+
 def test_extractive_answer_without_llm():
     result = answer_question("مين مسؤول عن قاعدة البيانات", DEFAULT_SEGMENTS, chat_model=None)
     assert result.answered_by == "extractive"

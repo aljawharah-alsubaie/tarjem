@@ -28,18 +28,33 @@ ARABIC_STOPWORDS = {
 }  # fmt: skip
 
 
+# Prefixes glued to Arabic words: "and the", "with the", "for the", "the", "and"...
+# Longest first, so "وال" is tried before "و".
+_PREFIXES = ("وال", "بال", "فال", "كال", "لل", "ال", "و")
+
+
+def light_stem(token: str) -> str:
+    """Remove one common prefix, keeping at least 3 letters of the word."""
+    for prefix in _PREFIXES:
+        if token.startswith(prefix) and len(token) - len(prefix) >= 3:
+            return token[len(prefix) :]
+    return token
+
+
 def search_terms(text: str) -> list[str]:
-    tokens = tokenize(text)
+    """Normalized words without stopwords, plus their prefix-free form.
+
+    "للاختبارات" and "الاختبارات" both also produce "اختبارات", so a question
+    and a transcript that use different prefixes still match.
+    """
     terms = []
-    for token in tokens:
+    for token in tokenize(text):
         if token in ARABIC_STOPWORDS:
             continue
-        # A leading "و" (and) is very common in Arabic; index the word without it too.
         terms.append(token)
-        if len(token) > 3 and token.startswith("و"):
-            terms.append(token[1:])
-        if len(token) > 4 and token.startswith("ال"):
-            terms.append(token[2:])
+        stem = light_stem(token)
+        if stem != token:
+            terms.append(stem)
     return terms
 
 
