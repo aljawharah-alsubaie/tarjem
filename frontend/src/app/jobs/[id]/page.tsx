@@ -50,21 +50,31 @@ export default function JobPage() {
     return () => clearInterval(timer);
   }, [running, load]);
 
-  // Load the audio once the job is completed; release the blob URL when leaving.
+  // Load the audio once, when the job is completed.
+  const completed = job?.status === "completed";
   useEffect(() => {
-    if (job?.status !== "completed" || audioSrc) return;
-    let url: string | null = null;
+    if (!completed) return;
+    let cancelled = false;
     api
       .audioUrl(id)
-      .then((u) => {
-        url = u;
-        setAudioSrc(u);
+      .then((url) => {
+        if (cancelled) URL.revokeObjectURL(url);
+        else setAudioSrc(url);
       })
       .catch((err) => setError(err));
     return () => {
-      if (url) URL.revokeObjectURL(url);
+      cancelled = true;
     };
-  }, [job?.status, id, audioSrc]);
+  }, [completed, id]);
+
+  // Release the in-memory audio only when it is replaced or the page closes.
+  // (Bug fixed here: the old code released it right after creating it,
+  // so the player had nothing left to play.)
+  useEffect(() => {
+    return () => {
+      if (audioSrc) URL.revokeObjectURL(audioSrc);
+    };
+  }, [audioSrc]);
 
   function play(start: number, stopAt: number | null) {
     const audio = audioRef.current;

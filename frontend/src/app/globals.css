@@ -298,6 +298,8 @@ button:focus-visible {
   font-size: 0.85rem;
   color: var(--primary);
   direction: ltr;
+  unicode-bidi: isolate; /* keep "00:00 – 00:15" in order inside Arabic text */
+  display: inline-block;
   white-space: nowrap;
   padding-top: 2px;
 }
