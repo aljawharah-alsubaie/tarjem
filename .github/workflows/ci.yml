@@ -35,6 +35,12 @@ jobs:
         run: ruff format --check .
       - name: Tests with coverage
         run: pytest --cov --cov-report=term-missing --cov-fail-under=80
+      - name: Q&A golden set (retrieval must not regress)
+        run: >
+          python ../evaluation/qa_eval.py
+          --golden ../evaluation/golden_set/demo.jsonl
+          --transcripts ../evaluation/golden_set/transcripts
+          --chunk-words 20 --min-hit-rate 0.9
 
   migrations:
     name: Migrations on PostgreSQL
