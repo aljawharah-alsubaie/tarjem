@@ -1,0 +1,32 @@
+# Apply everything with:  kubectl apply -k deploy/k8s
+# (first copy secrets.env.example to secrets.env and fill in real values)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tarjem
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - redis.yaml
+  - minio.yaml
+  - api.yaml
+  - worker.yaml
+  - frontend.yaml
+  - ingress.yaml
+  - hpa.yaml
+
+configMapGenerator:
+  - name: tarjem-config
+    envs: [config.env]
+
+secretGenerator:
+  - name: tarjem-secrets
+    envs: [secrets.env]
+
+images:
+  - name: tarjem-api
+    newName: ghcr.io/aljawharah-alsubaie/tarjem-api
+    newTag: latest
+  - name: tarjem-frontend
+    newName: ghcr.io/aljawharah-alsubaie/tarjem-frontend
+    newTag: latest

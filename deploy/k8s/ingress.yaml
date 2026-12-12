@@ -1,0 +1,27 @@
+# Routes http://tarjem.local to the frontend and /api, /docs to the API.
+# Needs an ingress controller (e.g. ingress-nginx) in the cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tarjem
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "200m" # allow large audio uploads
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: tarjem.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: { service: { name: api, port: { number: 8000 } } }
+          - path: /docs
+            pathType: Prefix
+            backend: { service: { name: api, port: { number: 8000 } } }
+          - path: /openapi.json
+            pathType: Exact
+            backend: { service: { name: api, port: { number: 8000 } } }
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: frontend, port: { number: 3000 } } }

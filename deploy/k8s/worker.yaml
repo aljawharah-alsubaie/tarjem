@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  labels: { app: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: worker }
+  template:
+    metadata:
+      labels: { app: worker }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9101"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      # Give a running transcription time to finish before the pod is killed.
+      terminationGracePeriodSeconds: 600
+      containers:
+        - name: worker
+          image: tarjem-api
+          command: ["python", "-m", "app.worker.main"]
+          ports: [{ containerPort: 9101, name: metrics }]
+          envFrom:
+            - configMapRef: { name: tarjem-config }
+            - secretRef: { name: tarjem-secrets }
+          resources:
+            # Speech models are CPU and memory hungry.
+            requests: { cpu: "1", memory: 2Gi }
+            limits: { memory: 4Gi }
+          volumeMounts:
+            - { name: models, mountPath: /models }
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: models
+          emptyDir: {}
