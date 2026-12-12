@@ -1,0 +1,38 @@
+import pytest
+
+from app.text.arabic import normalize_arabic, remove_diacritics, tokenize
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("إلى", "الي"),
+        ("أحمد", "احمد"),
+        ("آمنة", "امنه"),
+        ("مدرسة", "مدرسه"),
+        ("مستشفى", "مستشفي"),
+        ("مسؤول", "مسوول"),
+        ("رئيس", "رييس"),
+        ("مُحَمَّدٌ", "محمد"),
+        ("جمـــيل", "جميل"),
+        ("مرحباً، كيف الحال؟", "مرحبا كيف الحال"),
+        ("عام ٢٠٢٦", "عام 2026"),
+        ("  كلام   كثير  ", "كلام كثير"),
+        ("Hello WORLD", "hello world"),
+        ("", ""),
+    ],
+)
+def test_normalize_arabic(raw, expected):
+    assert normalize_arabic(raw) == expected
+
+
+def test_normalization_makes_spelling_variants_equal():
+    assert normalize_arabic("ذهبتُ إلى المدرسة") == normalize_arabic("ذهبت الى المدرسه")
+
+
+def test_remove_diacritics_keeps_letters():
+    assert remove_diacritics("كَتَبَ") == "كتب"
+
+
+def test_tokenize_splits_normalized_words():
+    assert tokenize("الجوُّ اليومَ حارٌّ!") == ["الجو", "اليوم", "حار"]
