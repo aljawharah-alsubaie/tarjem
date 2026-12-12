@@ -55,8 +55,14 @@ def split_sentences(text: str) -> list[str]:
     return [part.strip() for part in parts if len(part.split()) >= 3]
 
 
-def extractive_summary(text: str, max_sentences: int = 4) -> Summary:
+def extractive_summary(
+    text: str, max_sentences: int = 4, segments: list[TimedText] | None = None
+) -> Summary:
     sentences = split_sentences(text)
+    # Speech engines often return Arabic without punctuation, so the text is one
+    # long "sentence". The engine's own segments are better sentence units then.
+    if len(sentences) <= 1 and segments:
+        sentences = [s.text.strip() for s in segments if len(s.text.split()) >= 3]
     if not sentences:
         return Summary(summary=text.strip()[:500], points=[], produced_by="extractive")
     frequencies = Counter(term for sentence in sentences for term in search_terms(sentence))
@@ -110,7 +116,7 @@ def summarize(
     if not text:
         return Summary(summary="", points=[], produced_by="empty")
     if chat_model is None:
-        return extractive_summary(text)
+        return extractive_summary(text, segments=segments)
 
     try:
         parts = split_into_parts(segments)
@@ -121,7 +127,7 @@ def summarize(
         raw = chat_model.complete(reduce_prompt, "\n\n".join(partials), max_tokens=900)
     except LLMError:
         logger.exception("llm failed, falling back to extractive summary")
-        result = extractive_summary(text)
+        result = extractive_summary(text, segments=segments)
         result.produced_by = "extractive-fallback"
         return result
 

@@ -138,3 +138,18 @@ def test_summary_prompt_uses_recording_language():
     model = StubModel(reply='{"summary": "ok", "points": []}')
     summarize(ENGLISH_SEGMENTS, model, language="en")
     assert len(model.prompts) == 2  # one part + the final combine step
+
+
+def test_extractive_summary_uses_segments_when_text_has_no_punctuation():
+    # What faster-whisper returned for a real 16-second Saudi recording.
+    segments = [
+        TimedText(0, 2, "اليوم قاعدة أسوي مشروع"),
+        TimedText(2, 5, "اللي مع سدايا"),
+        TimedText(5, 9, "فكرة المشروع هي أن أسجل الصوت"),
+        TimedText(9, 11, "ويطلع لي ملخص"),
+        TimedText(11, 13, "وممكن أسأل عن الأشياء"),
+        TimedText(13, 15, "اللي في هذا التسجيل"),
+    ]
+    result = summarize(segments, None)
+    assert len(result.points) > 1
+    assert all(len(point.split()) < 8 for point in result.points)
