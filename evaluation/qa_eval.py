@@ -35,7 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from app.llm.client import get_chat_model  # noqa: E402
-from app.qa.answer import NOT_FOUND, answer_question  # noqa: E402
+from app.qa.answer import answer_question  # noqa: E402
 from app.text.arabic import tokenize  # noqa: E402
 from app.text.chunking import TimedText, build_chunks  # noqa: E402
 
@@ -75,7 +75,7 @@ def evaluate(golden_path: Path, transcripts: Path, top_k: int, chunk_words: int)
         result = answer_question(item["question"], cache[item["recording"]], model, top_k=top_k)
 
         if item.get("answer") is None:
-            unanswerable.append(result.answer == NOT_FOUND or not result.sources)
+            unanswerable.append(not result.found)
             continue
         hit = any(overlaps(s.start, s.end, item["start"], item["end"]) for s in result.sources)
         answerable.append(

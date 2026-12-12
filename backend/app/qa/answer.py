@@ -4,10 +4,13 @@
 2. Generate: give only those chunks to the language model, numbered and
    timestamped, and instruct it to answer from them alone and cite them.
 3. Ground: return the answer together with the exact time ranges used,
-   so the user can click and listen to verify.
+   so the user can play that part of the recording and verify.
+
+Answers follow the language of the question (Arabic or English), whatever
+the language of the recording.
 
 Without a configured language model we still return the best matching
-passages (an "extractive" answer). The system keeps working; it is just
+passage (an "extractive" answer). The system keeps working; it is just
 less fluent.
 """
 
@@ -20,18 +23,22 @@ from dataclasses import dataclass, field
 from app.llm.client import ChatModel, LLMError
 from app.qa.retriever import BM25Index
 from app.text.chunking import TimedText
+from app.text.language import detect_language, message
 
 logger = logging.getLogger(__name__)
 
-NOT_FOUND = "ما لقيت إجابة لهذا السؤال في التسجيل."
+# The model writes this exact token when the passages do not contain the answer.
+# We then replace it with a message in the user's language. A fixed token is
+# easier to detect reliably than a sentence the model might rephrase.
+NOT_FOUND_TOKEN = "NOT_FOUND"  # noqa: S105 (not a password)
 
-SYSTEM_PROMPT = f"""أنت مساعد يجاوب عن أسئلة حول تسجيل صوتي تم تفريغه نصياً.
-القواعد:
-- جاوب فقط من المقاطع المعطاة لك. لا تستخدم معلومات من خارجها.
-- إذا الإجابة غير موجودة في المقاطع، اكتب بالضبط: {NOT_FOUND}
-- اذكر رقم المقطع اللي اعتمدت عليه بين قوسين مربعين، مثل [2].
-- جاوب بنفس لغة السؤال، وباختصار ووضوح.
-- التفريغ آلي وقد يحتوي أخطاء إملائية؛ افهم المقصود من السياق."""
+SYSTEM_PROMPT = f"""You answer questions about an automatically transcribed audio recording.
+Rules:
+- Use ONLY the numbered passages you are given. Never use outside knowledge.
+- If the passages do not contain the answer, reply with exactly: {NOT_FOUND_TOKEN}
+- Cite the passage numbers you used in square brackets, for example [2].
+- Answer in the same language as the question (Arabic or English), briefly and clearly.
+- The transcript is automatic and may contain spelling mistakes; infer the intended words."""
 
 
 @dataclass
@@ -55,6 +62,11 @@ class Answer:
     answer: str
     sources: list[Source] = field(default_factory=list)
     answered_by: str = "extractive"
+    language: str = "ar"
+
+    @property
+    def found(self) -> bool:
+        return bool(self.sources)
 
 
 def format_time(seconds: float) -> str:
@@ -65,18 +77,24 @@ def format_time(seconds: float) -> str:
 
 
 def build_prompt(question: str, sources: list[Source]) -> str:
-    lines = ["المقاطع:"]
+    lines = ["Passages:"]
     for number, source in enumerate(sources, start=1):
         lines.append(
             f"[{number}] ({format_time(source.start)} - {format_time(source.end)}) {source.text}"
         )
     lines.append("")
-    lines.append(f"السؤال: {question}")
+    lines.append(f"Question: {question}")
     return "\n".join(lines)
 
 
 def cited_numbers(answer: str) -> list[int]:
     return [int(n) for n in re.findall(r"\[(\d+)\]", answer)]
+
+
+def _extractive(sources: list[Source], language: str, answered_by: str) -> Answer:
+    best = sources[0]
+    text = message("closest_passage", language, time=format_time(best.start), text=best.text)
+    return Answer(answer=text, sources=sources, answered_by=answered_by, language=language)
 
 
 def answer_question(
@@ -85,6 +103,7 @@ def answer_question(
     chat_model: ChatModel | None,
     top_k: int = 4,
 ) -> Answer:
+    language = detect_language(question)
     index = BM25Index([chunk.text for chunk in chunks])
     hits = index.search(question, top_k=top_k)
     sources = [
@@ -93,29 +112,19 @@ def answer_question(
     ]
 
     if not sources:
-        return Answer(answer=NOT_FOUND, sources=[], answered_by="retrieval")
+        return Answer(message("not_found", language), [], "retrieval", language)
 
     if chat_model is None:
-        best = sources[0]
-        return Answer(
-            answer=f"أقرب مقطع للسؤال ({format_time(best.start)}): {best.text}",
-            sources=sources,
-            answered_by="extractive",
-        )
+        return _extractive(sources, language, "extractive")
 
     try:
         text = chat_model.complete(SYSTEM_PROMPT, build_prompt(question, sources))
     except LLMError:
         logger.exception("llm failed, falling back to extractive answer")
-        best = sources[0]
-        return Answer(
-            answer=f"أقرب مقطع للسؤال ({format_time(best.start)}): {best.text}",
-            sources=sources,
-            answered_by="extractive-fallback",
-        )
+        return _extractive(sources, language, "extractive-fallback")
 
-    if NOT_FOUND in text:
-        return Answer(answer=NOT_FOUND, sources=[], answered_by=chat_model.name)
+    if NOT_FOUND_TOKEN in text:
+        return Answer(message("not_found", language), [], chat_model.name, language)
 
     # Keep the sources the model actually cited first; fall back to retrieval order.
     cited = [n for n in cited_numbers(text) if 1 <= n <= len(sources)]
@@ -123,4 +132,4 @@ def answer_question(
         ordered = [sources[n - 1] for n in dict.fromkeys(cited)]
         sources = ordered + [s for s in sources if s not in ordered]
 
-    return Answer(answer=text, sources=sources, answered_by=chat_model.name)
+    return Answer(answer=text, sources=sources, answered_by=chat_model.name, language=language)

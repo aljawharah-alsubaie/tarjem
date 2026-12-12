@@ -227,3 +227,40 @@ def test_rate_limit_per_user(client, auth_headers, monkeypatch):
     monkeypatch.setattr(get_settings(), "rate_limit_per_minute", 3)
     codes = [client.get("/api/v1/jobs", headers=auth_headers).status_code for _ in range(5)]
     assert codes[:3] == [200, 200, 200] and codes[-1] == 429
+
+
+# ---------- languages ----------
+def test_english_recording_end_to_end(client, auth_headers):
+    response = client.post(
+        "/api/v1/jobs",
+        headers=auth_headers,
+        files={"file": ("meeting.mp3", b"fake", "audio/mpeg")},
+        data={"language": "en"},
+    )
+    assert response.status_code == 202, response.text
+    job_id = response.json()["id"]
+    job = client.get(f"/api/v1/jobs/{job_id}", headers=auth_headers).json()
+    assert job["language"] == "en" and "meeting" in job["summary"].lower()
+
+    answer = client.post(
+        f"/api/v1/jobs/{job_id}/ask",
+        headers=auth_headers,
+        json={"question": "When is the deadline?"},
+    ).json()
+    assert answer["answer"].startswith("Closest passage")
+    assert "deadline" in answer["sources"][0]["text"]
+
+
+def test_auto_language_is_resolved(client, auth_headers):
+    job_id = upload(client, auth_headers).json()["id"]  # no language: defaults to auto
+    assert client.get(f"/api/v1/jobs/{job_id}", headers=auth_headers).json()["language"] == "ar"
+
+
+def test_unsupported_language_rejected(client, auth_headers):
+    response = client.post(
+        "/api/v1/jobs",
+        headers=auth_headers,
+        files={"file": ("a.mp3", b"x", "audio/mpeg")},
+        data={"language": "fr"},
+    )
+    assert response.status_code == 422

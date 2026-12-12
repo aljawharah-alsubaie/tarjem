@@ -1,9 +1,10 @@
-from app.asr.fake_engine import DEFAULT_SEGMENTS
+from app.asr.fake_engine import DEFAULT_SEGMENTS, ENGLISH_SEGMENTS
 from app.llm.client import LLMError
-from app.qa.answer import NOT_FOUND, answer_question, build_prompt, format_time
+from app.qa.answer import NOT_FOUND_TOKEN, answer_question, build_prompt, format_time
 from app.qa.retriever import BM25Index, search_terms
 from app.summary.summarizer import extractive_summary, parse_reduce_output, summarize
 from app.text.chunking import TimedText
+from app.text.language import message
 
 
 class StubModel:
@@ -55,7 +56,7 @@ def test_extractive_answer_without_llm():
 
 def test_no_match_returns_not_found():
     result = answer_question("كرة القدم", DEFAULT_SEGMENTS, chat_model=None)
-    assert result.answer == NOT_FOUND and result.sources == []
+    assert result.answer == message("not_found", "ar") and not result.found
 
 
 def test_llm_answer_reorders_cited_sources():
@@ -71,18 +72,22 @@ def test_llm_failure_falls_back():
     assert result.answered_by == "extractive-fallback" and result.sources
 
 
-def test_llm_not_found_clears_sources():
+def test_llm_not_found_token_becomes_localized_message():
     result = answer_question(
-        "موعد التسليم", DEFAULT_SEGMENTS, chat_model=StubModel(reply=NOT_FOUND)
+        "موعد التسليم", DEFAULT_SEGMENTS, chat_model=StubModel(reply=NOT_FOUND_TOKEN)
     )
-    assert result.answer == NOT_FOUND and result.sources == []
+    assert result.answer == message("not_found", "ar") and result.sources == []
+    english = answer_question(
+        "deadline", ENGLISH_SEGMENTS, chat_model=StubModel(reply=NOT_FOUND_TOKEN)
+    )
+    assert english.answer == message("not_found", "en")
 
 
 def test_prompt_contains_timestamps():
     from app.qa.answer import Source
 
     prompt = build_prompt("سؤال", [Source(65, 70, "نص", 1.0)])
-    assert "01:05" in prompt and "السؤال: سؤال" in prompt
+    assert "01:05" in prompt and "Question: سؤال" in prompt
 
 
 def test_format_time():
@@ -108,3 +113,28 @@ def test_summarize_empty():
 
 def test_parse_reduce_output_handles_plain_text():
     assert parse_reduce_output("مجرد نص") == ("مجرد نص", [])
+
+
+# ---------- English ----------
+def test_english_question_on_english_recording():
+    result = answer_question("What deadline was agreed?", ENGLISH_SEGMENTS, chat_model=None)
+    assert result.language == "en"
+    assert result.answer.startswith("Closest passage")
+    assert result.sources[0].start == 9.5
+
+
+def test_english_question_on_arabic_recording_gets_english_message():
+    result = answer_question("football results", DEFAULT_SEGMENTS, chat_model=None)
+    assert result.answer == message("not_found", "en")
+
+
+def test_english_stopwords_and_plurals():
+    terms = search_terms("What are the meetings about?")
+    assert "what" not in terms and "the" not in terms
+    assert "meetings" in terms and "meeting" in terms
+
+
+def test_summary_prompt_uses_recording_language():
+    model = StubModel(reply='{"summary": "ok", "points": []}')
+    summarize(ENGLISH_SEGMENTS, model, language="en")
+    assert len(model.prompts) == 2  # one part + the final combine step

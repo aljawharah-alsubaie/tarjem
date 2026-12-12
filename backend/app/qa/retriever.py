@@ -27,6 +27,16 @@ ARABIC_STOPWORDS = {
     "كل", "بعض", "وش", "ايش", "اللي", "يعني", "عشان", "زي", "كذا", "و", "يا", "قال", "قالوا",
 }  # fmt: skip
 
+ENGLISH_STOPWORDS = {
+    "a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "at", "for", "with", "by",
+    "from", "about", "is", "are", "was", "were", "be", "been", "it", "this", "that", "these",
+    "those", "i", "you", "he", "she", "we", "they", "what", "which", "who", "whom", "when",
+    "where", "why", "how", "do", "does", "did", "can", "could", "should", "would", "will",
+    "there", "their", "his", "her", "our", "your", "my", "me", "us", "them", "said", "say",
+}  # fmt: skip
+
+STOPWORDS = ARABIC_STOPWORDS | ENGLISH_STOPWORDS
+
 
 # Prefixes glued to Arabic words: "and the", "with the", "for the", "the", "and"...
 # Longest first, so "وال" is tried before "و".
@@ -34,7 +44,13 @@ _PREFIXES = ("وال", "بال", "فال", "كال", "لل", "ال", "و")
 
 
 def light_stem(token: str) -> str:
-    """Remove one common prefix, keeping at least 3 letters of the word."""
+    """Remove one common Arabic prefix (or English plural "s"), keeping 3+ letters."""
+    if token.isascii():
+        return (
+            token[:-1]
+            if len(token) > 4 and token.endswith("s") and not token.endswith("ss")
+            else token
+        )
     for prefix in _PREFIXES:
         if token.startswith(prefix) and len(token) - len(prefix) >= 3:
             return token[len(prefix) :]
@@ -49,7 +65,7 @@ def search_terms(text: str) -> list[str]:
     """
     terms = []
     for token in tokenize(text):
-        if token in ARABIC_STOPWORDS:
+        if token in STOPWORDS:
             continue
         terms.append(token)
         stem = light_stem(token)

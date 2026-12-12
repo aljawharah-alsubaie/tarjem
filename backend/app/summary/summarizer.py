@@ -21,19 +21,24 @@ from dataclasses import dataclass, field
 from app.llm.client import ChatModel, LLMError
 from app.qa.retriever import search_terms
 from app.text.chunking import TimedText
+from app.text.language import supported
 
 logger = logging.getLogger(__name__)
 
+# Prompts are written in English (models follow English instructions most
+# reliably) and ask for the output in the recording's language.
+LANGUAGE_NAMES = {"ar": "Arabic", "en": "English"}
+
 MAP_PROMPT = (
-    "لخّص هذا الجزء من تفريغ صوتي عربي في 3 إلى 5 جمل. "
-    "التفريغ آلي وقد يحتوي أخطاء؛ لا تضف معلومات غير موجودة."
+    "Summarize this part of an automatic transcript in 3 to 5 sentences, in {language}. "
+    "The transcript may contain recognition mistakes. Do not add information that is not there."
 )
 
-REDUCE_PROMPT = """عندك ملخصات أجزاء من تسجيل صوتي واحد.
-اكتب ملخصاً نهائياً للتسجيل كاملاً.
-أرجع JSON فقط بهذا الشكل بدون أي نص آخر:
-{"summary": "فقرة من 3 إلى 6 جمل", "points": ["نقطة مهمة", "قرار", "مهمة مطلوبة"]}
-لا تضف معلومات غير موجودة في الملخصات."""
+REDUCE_PROMPT = """You are given summaries of consecutive parts of one recording.
+Write the final summary of the whole recording in {language}.
+Return JSON only, with no other text, in this shape:
+{{"summary": "a paragraph of 3 to 6 sentences", "points": ["key point", "decision", "action item"]}}
+Do not add information that is not in the summaries."""
 
 MAX_WORDS_PER_PART = 1500
 
@@ -98,7 +103,9 @@ def parse_reduce_output(raw: str) -> tuple[str, list[str]]:
     return summary or raw.strip(), points
 
 
-def summarize(segments: list[TimedText], chat_model: ChatModel | None) -> Summary:
+def summarize(
+    segments: list[TimedText], chat_model: ChatModel | None, language: str = "ar"
+) -> Summary:
     text = " ".join(s.text.strip() for s in segments).strip()
     if not text:
         return Summary(summary="", points=[], produced_by="empty")
@@ -107,8 +114,11 @@ def summarize(segments: list[TimedText], chat_model: ChatModel | None) -> Summar
 
     try:
         parts = split_into_parts(segments)
-        partials = [chat_model.complete(MAP_PROMPT, part, max_tokens=400) for part in parts]
-        raw = chat_model.complete(REDUCE_PROMPT, "\n\n".join(partials), max_tokens=900)
+        name = LANGUAGE_NAMES.get(supported(language), "Arabic")
+        map_prompt = MAP_PROMPT.format(language=name)
+        reduce_prompt = REDUCE_PROMPT.format(language=name)
+        partials = [chat_model.complete(map_prompt, part, max_tokens=400) for part in parts]
+        raw = chat_model.complete(reduce_prompt, "\n\n".join(partials), max_tokens=900)
     except LLMError:
         logger.exception("llm failed, falling back to extractive summary")
         result = extractive_summary(text)
