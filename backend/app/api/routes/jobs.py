@@ -77,7 +77,8 @@ def create_job(
     settings: AppSettings,
     file: Annotated[UploadFile, File(description="Audio or video file")],
     title: Annotated[str | None, Form(max_length=255)] = None,
-    language: Annotated[str, Form(pattern=r"^[a-z]{2}$")] = "ar",
+    # "auto" lets the speech model detect Arabic or English by itself.
+    language: Annotated[str, Form(pattern=r"^(auto|ar|en)$")] = "auto",
 ):
     limit = get_rate_limiter().hit(f"uploads:{user.id}", settings.uploads_per_hour, 3600)
     if not limit.allowed:

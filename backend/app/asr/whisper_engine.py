@@ -60,10 +60,11 @@ class WhisperEngine:
         model = self._load()
         started = time.perf_counter()
 
+        # "auto": let the model detect the language from the first 30 seconds.
         # vad_filter skips long silences: faster, and fewer invented words in silence.
         segments_iter, info = model.transcribe(
             audio_path,
-            language=language,
+            language=None if language == "auto" else language,
             beam_size=self.beam_size,
             vad_filter=self.vad_filter,
         )
@@ -81,7 +82,7 @@ class WhisperEngine:
 
         return TranscriptionResult(
             segments=segments,
-            language=info.language or language,
+            language=info.language or ("ar" if language == "auto" else language),
             duration_seconds=duration,
             model_name=self.name,
             processing_seconds=time.perf_counter() - started,

@@ -46,4 +46,6 @@ class SpeechEngine(Protocol):
         audio_path: str,
         language: str = "ar",
         on_progress: ProgressCallback | None = None,
-    ) -> TranscriptionResult: ...
+    ) -> TranscriptionResult:
+        """language: "ar", "en", or "auto" to detect it. The result reports the language used."""
+        ...

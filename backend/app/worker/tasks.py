@@ -64,7 +64,8 @@ class _ProgressReporter:
         _set_stage(self.job_id, JobStage.TRANSCRIBING, low + (high - low) * fraction)
 
 
-def _transcribe(job_id: uuid.UUID, storage_key: str, language: str) -> list[TimedText]:
+def _transcribe(job_id: uuid.UUID, storage_key: str, language: str) -> tuple[list[TimedText], str]:
+    """Returns the segments and the language actually used (detected when "auto")."""
     started = time.perf_counter()
     _set_stage(job_id, JobStage.TRANSCRIBING, 0.0)
     engine = get_engine()
@@ -104,7 +105,7 @@ def _transcribe(job_id: uuid.UUID, storage_key: str, language: str) -> list[Time
             "real_time_factor": round(result.real_time_factor, 3),
         },
     )
-    return result.segments
+    return result.segments, result.language
 
 
 def _index(job_id: uuid.UUID, segments: list[TimedText]) -> None:
@@ -128,11 +129,11 @@ def _index(job_id: uuid.UUID, segments: list[TimedText]) -> None:
     metrics.JOB_STAGE_SECONDS.labels("indexing").observe(time.perf_counter() - started)
 
 
-def _summarize(job_id: uuid.UUID, segments: list[TimedText]) -> None:
+def _summarize(job_id: uuid.UUID, segments: list[TimedText], language: str) -> None:
     started = time.perf_counter()
     low, _ = PROGRESS_WEIGHTS[JobStage.SUMMARIZING]
     _set_stage(job_id, JobStage.SUMMARIZING, low)
-    result = summarize(segments, get_chat_model())
+    result = summarize(segments, get_chat_model(), language=language)
     with session_scope() as session:
         job = session.get(Job, job_id)
         job.summary = result.summary
@@ -160,9 +161,9 @@ def process_job(job_id_str: str) -> None:
 
     metrics.JOBS_IN_PROGRESS.inc()
     try:
-        segments = _transcribe(job_id, storage_key, language)
+        segments, detected_language = _transcribe(job_id, storage_key, language)
         _index(job_id, segments)
-        _summarize(job_id, segments)
+        _summarize(job_id, segments, detected_language)
     except Exception as exc:
         logger.exception("job failed", extra={"job_id": job_id_str})
         with session_scope() as session:

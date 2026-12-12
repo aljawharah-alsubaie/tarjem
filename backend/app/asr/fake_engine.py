@@ -18,11 +18,20 @@ DEFAULT_SEGMENTS = [
 ]
 
 
+ENGLISH_SEGMENTS = [
+    TimedText(0.0, 4.0, "Hello everyone and welcome to the team meeting."),
+    TimedText(4.0, 9.5, "Today we will discuss the project deadline and the test plan."),
+    TimedText(9.5, 15.0, "We agreed that the deadline is the end of the month."),
+    TimedText(15.0, 21.0, "Reem owns the frontend and Mashael owns the database."),
+    TimedText(21.0, 26.0, "The next meeting is on Sunday at ten in the morning."),
+]
+
+
 class FakeEngine:
     name = "fake"
 
     def __init__(self, segments: list[TimedText] | None = None) -> None:
-        self.segments = segments if segments is not None else DEFAULT_SEGMENTS
+        self.custom_segments = segments
 
     def transcribe(
         self,
@@ -30,12 +39,18 @@ class FakeEngine:
         language: str = "ar",
         on_progress: ProgressCallback | None = None,
     ) -> TranscriptionResult:
-        duration = self.segments[-1].end if self.segments else 0.0
-        for segment in self.segments:
+        if self.custom_segments is not None:
+            segments = self.custom_segments
+        else:
+            # "auto" behaves like Arabic, the project's main language.
+            segments = ENGLISH_SEGMENTS if language == "en" else DEFAULT_SEGMENTS
+            language = "en" if language == "en" else "ar"
+        duration = segments[-1].end if segments else 0.0
+        for segment in segments:
             if on_progress and duration:
                 on_progress(segment.end / duration)
         return TranscriptionResult(
-            segments=list(self.segments),
+            segments=list(segments),
             language=language,
             duration_seconds=duration,
             model_name=self.name,
