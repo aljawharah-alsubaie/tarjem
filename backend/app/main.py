@@ -27,8 +27,9 @@ from app.observability import metrics
 logger = logging.getLogger(__name__)
 
 API_DESCRIPTION = """
-**Tarjem (ترجِم)** turns Arabic audio into a timestamped transcript, a summary,
-and answers to questions — each answer cites the exact moment in the recording.
+**Tarjem (ترجِم)** turns Arabic or English audio into a timestamped transcript,
+a summary, and answers to questions — each answer quotes the exact passage
+and its time in the recording.
 
 Authenticate with `Authorization: Bearer <token>` from `/api/v1/auth/login`,
 or with `X-API-Key: trj_...` created at `/api/v1/auth/api-keys`.
@@ -40,15 +41,6 @@ def create_app() -> FastAPI:
     configure_logging(settings.log_level, settings.log_json)
 
     app = FastAPI(title=settings.app_name, version="1.0.0", description=API_DESCRIPTION)
-
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["X-Request-ID", "X-RateLimit-Remaining", "Retry-After"],
-    )
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -72,6 +64,18 @@ def create_app() -> FastAPI:
         metrics.HTTP_LATENCY.labels(request.method, route_label).observe(elapsed)
         response.headers["X-Request-ID"] = request_id
         return response
+
+    # CORS is added last so it wraps everything else: even an error response
+    # (500) carries the CORS headers, and the browser shows the real error
+    # instead of a misleading "cannot reach the server".
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["X-Request-ID", "X-RateLimit-Remaining", "Retry-After"],
+    )
 
     app.include_router(health.router)
     app.include_router(auth.router)

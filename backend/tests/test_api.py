@@ -264,3 +264,17 @@ def test_unsupported_language_rejected(client, auth_headers):
         data={"language": "fr"},
     )
     assert response.status_code == 422
+
+
+def test_server_errors_keep_cors_headers(client, auth_headers, monkeypatch):
+    import app.api.deps as deps
+
+    def broken_limiter():
+        raise RuntimeError("redis is down")
+
+    monkeypatch.setattr(deps, "get_rate_limiter", broken_limiter)
+    response = client.get(
+        "/api/v1/jobs", headers={**auth_headers, "Origin": "http://localhost:3000"}
+    )
+    assert response.status_code == 500
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
