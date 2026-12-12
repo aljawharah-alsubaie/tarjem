@@ -91,10 +91,48 @@ def cited_numbers(answer: str) -> list[int]:
     return [int(n) for n in re.findall(r"\[(\d+)\]", answer)]
 
 
-def _extractive(sources: list[Source], language: str, answered_by: str) -> Answer:
-    best = sources[0]
+def best_sentence(question: str, chunk: Source, segments: list[TimedText] | None) -> Source | None:
+    """Inside the best chunk, find the single sentence closest to the question.
+
+    A chunk can be a minute long; the answer is usually one sentence of it.
+    Returning that sentence (with its own start/end) gives a short answer and
+    lets the user play just those seconds.
+    """
+    if not segments:
+        return None
+    inside = [
+        s for s in segments if s.start >= chunk.start and s.end <= chunk.end and s.text.strip()
+    ]
+    if len(inside) < 2:
+        return None
+    hits = BM25Index([s.text for s in inside]).search(question, top_k=1)
+    if not hits:
+        return None
+    position = hits[0].index
+    picked = [inside[position]]
+    # A very short sentence ("ويطلع لي ملخص") reads better with the next one.
+    if len(picked[0].text.split()) < 4 and position + 1 < len(inside):
+        picked.append(inside[position + 1])
+    return Source(
+        start=picked[0].start,
+        end=picked[-1].end,
+        text=" ".join(s.text.strip() for s in picked),
+        score=hits[0].score,
+    )
+
+
+def _extractive(
+    question: str,
+    sources: list[Source],
+    segments: list[TimedText] | None,
+    language: str,
+    answered_by: str,
+) -> Answer:
+    sentence = best_sentence(question, sources[0], segments)
+    best = sentence or sources[0]
     text = message("closest_passage", language, time=format_time(best.start), text=best.text)
-    return Answer(answer=text, sources=sources, answered_by=answered_by, language=language)
+    ordered = [sentence, *sources] if sentence else sources
+    return Answer(answer=text, sources=ordered, answered_by=answered_by, language=language)
 
 
 def answer_question(
@@ -102,7 +140,10 @@ def answer_question(
     chunks: list[TimedText],
     chat_model: ChatModel | None,
     top_k: int = 4,
+    segments: list[TimedText] | None = None,
 ) -> Answer:
+    """chunks: searchable passages; segments: the original sentences (optional),
+    used to narrow an extractive answer down to one sentence."""
     language = detect_language(question)
     index = BM25Index([chunk.text for chunk in chunks])
     hits = index.search(question, top_k=top_k)
@@ -115,13 +156,13 @@ def answer_question(
         return Answer(message("not_found", language), [], "retrieval", language)
 
     if chat_model is None:
-        return _extractive(sources, language, "extractive")
+        return _extractive(question, sources, segments, language, "extractive")
 
     try:
         text = chat_model.complete(SYSTEM_PROMPT, build_prompt(question, sources))
     except LLMError:
         logger.exception("llm failed, falling back to extractive answer")
-        return _extractive(sources, language, "extractive-fallback")
+        return _extractive(question, sources, segments, language, "extractive-fallback")
 
     if NOT_FOUND_TOKEN in text:
         return Answer(message("not_found", language), [], chat_model.name, language)

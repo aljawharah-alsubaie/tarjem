@@ -244,7 +244,10 @@ def ask(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Job is not completed yet")
 
     chunks = [TimedText(c.start, c.end, c.text) for c in job.chunks]
-    result = answer_question(payload.question, chunks, get_chat_model(), top_k=settings.qa_top_k)
+    segments = [TimedText(s.start, s.end, s.text) for s in job.segments]
+    result = answer_question(
+        payload.question, chunks, get_chat_model(), top_k=settings.qa_top_k, segments=segments
+    )
 
     question = Question(
         job_id=job.id,

@@ -62,7 +62,7 @@ def load_transcript(folder: Path, recording: str) -> list[TimedText]:
 
 def evaluate(golden_path: Path, transcripts: Path, top_k: int, chunk_words: int) -> dict:
     model = get_chat_model()
-    cache: dict[str, list[TimedText]] = {}
+    cache: dict[str, tuple[list[TimedText], list[TimedText]]] = {}
     answerable, unanswerable = [], []
 
     for line in golden_path.read_text("utf-8").splitlines():
@@ -71,8 +71,9 @@ def evaluate(golden_path: Path, transcripts: Path, top_k: int, chunk_words: int)
         item = json.loads(line)
         if item["recording"] not in cache:
             segments = load_transcript(transcripts, item["recording"])
-            cache[item["recording"]] = build_chunks(segments, max_words=chunk_words)
-        result = answer_question(item["question"], cache[item["recording"]], model, top_k=top_k)
+            cache[item["recording"]] = (build_chunks(segments, max_words=chunk_words), segments)
+        chunks, segments = cache[item["recording"]]
+        result = answer_question(item["question"], chunks, model, top_k=top_k, segments=segments)
 
         if item.get("answer") is None:
             unanswerable.append(not result.found)
