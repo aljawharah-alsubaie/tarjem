@@ -1,0 +1,16 @@
+# Direct dependencies of the API and worker (no speech model here).
+# Exact versions are pinned in requirements.txt, generated from this file.
+fastapi
+uvicorn[standard]
+pydantic-settings
+email-validator
+python-multipart
+sqlalchemy
+alembic
+psycopg[binary]
+pyjwt
+httpx
+redis
+rq
+boto3
+prometheus-client

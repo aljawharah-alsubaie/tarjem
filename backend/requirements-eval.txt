@@ -1,0 +1,6 @@
+# Evaluation scripts (SADA WER/CER, golden-set QA).
+-r requirements.txt
+-r requirements-asr.txt
+jiwer==4.0.0
+pandas>=2.2
+tqdm>=4.66

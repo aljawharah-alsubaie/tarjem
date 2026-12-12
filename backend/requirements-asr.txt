@@ -1,0 +1,5 @@
+# Speech recognition engine. Installed in the worker image and for local runs.
+# av is pinned below 15: newer PyAV removed an argument faster-whisper uses
+# (see docs/decisions/002-pin-pyav.md).
+faster-whisper==1.2.1
+av==14.2.0

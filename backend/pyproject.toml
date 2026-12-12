@@ -1,0 +1,30 @@
+[project]
+name = "tarjem-backend"
+version = "1.0.0"
+description = "Arabic speech-to-text, summaries and grounded Q&A"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, UP: modern syntax, B: likely bugs, S: security, SIM: simplifications
+select = ["E", "F", "I", "UP", "B", "S", "SIM"]
+ignore = [
+  "B008",  # FastAPI uses function calls in defaults (Depends, File)
+  "S101",  # assert is fine in tests
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106"]  # hard-coded test passwords
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/asr/whisper_engine.py", "app/worker/main.py"]

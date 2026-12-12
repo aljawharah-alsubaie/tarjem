@@ -1,0 +1,7 @@
+# Tools for development, tests and CI (not installed in production images).
+-r requirements.txt
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.7
+fakeredis==2.41.0
+jiwer==4.0.0
