@@ -1,10 +1,11 @@
 # Tarjem · ترجِم
 
-**Arabic speech → timestamped transcript → summary → answers you can verify.**
+**Arabic and English speech → timestamped transcript → summary → answers you can verify.**
 
-Upload a lecture, meeting or interview. Tarjem transcribes it (Saudi dialects
-included), writes a summary, and answers questions about it. Every answer
-cites the exact moment in the recording, so you can click and listen.
+Upload a lecture, meeting or interview, in Arabic (Saudi dialects included) or
+English. Tarjem transcribes it, writes a summary, and answers questions about
+it. Every answer quotes the exact passage and its time, with a button that
+plays just that part of the recording.
 
 Built as a production-style system: API, background workers, queue, object
 storage, migrations, tests, CI/CD, metrics, Docker and Kubernetes — and
@@ -14,10 +15,12 @@ quality measured on **SADA**, the Saudi audio dataset published by SDAIA.
 
 ## Features
 
+- **Arabic and English**: recordings (or automatic detection), questions, answers and the whole interface, with a language switch
 - **Transcription** with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), live progress per job
 - **Clickable transcript**: every sentence seeks the audio player
 - **Summary** with key points (any OpenAI-compatible LLM, or an offline extractive fallback)
-- **Ask the recording**: BM25 retrieval over normalized Arabic + grounded answers with `[n]` citations and time ranges
+- **Ask the recording**: BM25 retrieval + grounded answers with `[n]` citations, the quoted passage and its time range
+- **Play the proof**: one click plays exactly the clip behind an answer and stops at its end; answers can be read aloud
 - **Exports**: plain text and SRT subtitles
 - **Accounts**: JWT login for people, revocable hashed API keys for programs
 - **Protection**: per-user isolation, rate limits, upload size/type checks
@@ -113,7 +116,7 @@ curl -s -X POST localhost:8000/api/v1/jobs/$JOB/ask -H "X-API-Key: $KEY" \
 
 ```bash
 cd backend
-pytest --cov          # 79 tests, ~90% coverage, no model download needed
+pytest --cov          # 87 tests, ~90% coverage, no model download needed
 ruff check . && ruff format --check .
 ```
 

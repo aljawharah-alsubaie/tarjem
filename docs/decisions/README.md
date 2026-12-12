@@ -15,3 +15,4 @@ supersedes the old one instead of editing history.
 | [007](007-llm-provider.md) | Any OpenAI-compatible LLM, optional, with extractive fallback | Accepted |
 | [008](008-authentication.md) | JWT for people, hashed API keys for programs | Accepted |
 | [009](009-evaluation-sada.md) | Evaluate on SADA with normalized WER | Accepted |
+| [010](010-bilingual.md) | Arabic and English for recordings, questions and interface | Accepted |
