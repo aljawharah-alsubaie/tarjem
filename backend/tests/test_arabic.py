@@ -36,3 +36,13 @@ def test_remove_diacritics_keeps_letters():
 
 def test_tokenize_splits_normalized_words():
     assert tokenize("الجوُّ اليومَ حارٌّ!") == ["الجو", "اليوم", "حار"]
+
+
+def test_detect_language():
+    from app.text.language import detect_language, supported
+
+    assert detect_language("متى موعد التسليم؟") == "ar"
+    assert detect_language("When is the deadline?") == "en"
+    assert detect_language("وش معنى API؟") == "ar"
+    assert detect_language("123", default="en") == "en"
+    assert supported("fr") == "ar" and supported("en") == "en"
