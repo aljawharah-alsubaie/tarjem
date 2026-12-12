@@ -7,6 +7,7 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000
 const TOKEN_KEY = "tarjem_token";
 
 export type JobStatus = "queued" | "processing" | "completed" | "failed";
+export type RecordingLanguage = "auto" | "ar" | "en";
 export type JobStage = "waiting" | "transcribing" | "indexing" | "summarizing" | "done";
 
 export interface JobSummary {
@@ -98,7 +99,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     setToken(null);
   }
   if (!response.ok) {
-    let message = `خطأ ${response.status}`;
+    let message = `HTTP ${response.status}`;
     try {
       const body = await response.json();
       if (typeof body.detail === "string") message = body.detail;
@@ -131,9 +132,10 @@ export const api = {
 
   getTranscript: (id: string) => request<Transcript>(`/api/v1/jobs/${id}/transcript`),
 
-  uploadJob: (file: File, title: string) => {
+  uploadJob: (file: File, title: string, language: RecordingLanguage) => {
     const form = new FormData();
     form.append("file", file);
+    form.append("language", language);
     if (title) form.append("title", title);
     return request<Job>("/api/v1/jobs", { method: "POST", body: form });
   },
@@ -156,7 +158,7 @@ export const api = {
     const response = await fetch(`${API_URL}/api/v1/jobs/${id}/audio`, {
       headers: { Authorization: `Bearer ${getToken() ?? ""}` },
     });
-    if (!response.ok) throw new ApiError(response.status, "تعذر تحميل الصوت");
+    if (!response.ok) throw new ApiError(response.status, "audio download failed");
     return URL.createObjectURL(await response.blob());
   },
 
@@ -164,7 +166,7 @@ export const api = {
     const response = await fetch(`${API_URL}/api/v1/jobs/${id}/export?format=${format}`, {
       headers: { Authorization: `Bearer ${getToken() ?? ""}` },
     });
-    if (!response.ok) throw new ApiError(response.status, "تعذر التنزيل");
+    if (!response.ok) throw new ApiError(response.status, "export download failed");
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement("a");
     link.href = url;
@@ -183,18 +185,3 @@ export function formatTime(seconds: number): string {
   const ss = String(s).padStart(2, "0");
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
-
-export const STATUS_LABELS: Record<JobStatus, string> = {
-  queued: "في الانتظار",
-  processing: "جاري المعالجة",
-  completed: "مكتمل",
-  failed: "فشل",
-};
-
-export const STAGE_LABELS: Record<JobStage, string> = {
-  waiting: "في الطابور",
-  transcribing: "تفريغ الصوت",
-  indexing: "تجهيز البحث",
-  summarizing: "كتابة الملخص",
-  done: "انتهى",
-};

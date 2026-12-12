@@ -4,10 +4,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getToken, setToken } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 export default function Header() {
   const router = useRouter();
   const pathname = usePathname();
+  const { t, locale, setLocale } = useI18n();
   const [loggedIn, setLoggedIn] = useState(false);
 
   useEffect(() => {
@@ -25,22 +27,32 @@ export default function Header() {
     <header className="header">
       <div className="header-inner">
         <Link href="/jobs" className="brand">
-          ترجِم<span>.</span>
+          {t("brand")}
+          <span>.</span>
         </Link>
-        {loggedIn ? (
-          <div className="row">
-            <Link href="/jobs" className="button secondary">
-              تسجيلاتي
+        <div className="row">
+          <button
+            className="button secondary"
+            onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
+            lang={locale === "ar" ? "en" : "ar"}
+          >
+            {t("switchLanguage")}
+          </button>
+          {loggedIn ? (
+            <>
+              <Link href="/jobs" className="button secondary">
+                {t("myRecordings")}
+              </Link>
+              <button className="button secondary" onClick={logout}>
+                {t("logout")}
+              </button>
+            </>
+          ) : (
+            <Link href="/login" className="button secondary">
+              {t("login")}
             </Link>
-            <button className="button secondary" onClick={logout}>
-              تسجيل الخروج
-            </button>
-          </div>
-        ) : (
-          <Link href="/login" className="button secondary">
-            تسجيل الدخول
-          </Link>
-        )}
+          )}
+        </div>
       </div>
     </header>
   );

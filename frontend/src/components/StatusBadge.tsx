@@ -1,15 +1,20 @@
-import { JobStage, JobStatus, STAGE_LABELS, STATUS_LABELS } from "@/lib/api";
+"use client";
+
+import { JobStage, JobStatus } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 export function StatusBadge({ status }: { status: JobStatus }) {
-  return <span className={`badge ${status}`}>{STATUS_LABELS[status]}</span>;
+  const { t } = useI18n();
+  return <span className={`badge ${status}`}>{t(`status_${status}`)}</span>;
 }
 
 export function ProgressBar({ progress, stage }: { progress: number; stage: JobStage }) {
+  const { t } = useI18n();
   const percent = Math.round(progress * 100);
   return (
     <div>
       <div className="spread muted">
-        <span>{STAGE_LABELS[stage]}</span>
+        <span>{t(`stage_${stage}`)}</span>
         <span>{percent}%</span>
       </div>
       <div
