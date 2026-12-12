@@ -11,7 +11,8 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // Keep the error itself, not its text, so it re-translates if the language changes.
+  const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -23,12 +24,16 @@ export default function LoginPage() {
       await api.login(email, password);
       router.push("/jobs");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) setError(t("wrongCredentials"));
-      else if (err instanceof ApiError && err.status === 409) setError(t("emailTaken"));
-      else setError(errorText(err, t));
+      setError(err);
     } finally {
       setBusy(false);
     }
+  }
+
+  function errorMessage(err: unknown): string {
+    if (err instanceof ApiError && err.status === 401) return t("wrongCredentials");
+    if (err instanceof ApiError && err.status === 409) return t("emailTaken");
+    return errorText(err, t);
   }
 
   return (
@@ -36,9 +41,9 @@ export default function LoginPage() {
       <h1>{mode === "login" ? t("loginTitle") : t("registerTitle")}</h1>
       <p className="muted">{t("tagline")}</p>
 
-      {error && (
+      {error !== null && (
         <div className="alert error" role="alert">
-          {error}
+          {errorMessage(error)}
         </div>
       )}
 

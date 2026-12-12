@@ -15,13 +15,14 @@ export default function UploadForm({ onUploaded }: { onUploaded: (job: Job) => v
   const [language, setLanguage] = useState<RecordingLanguage>("auto");
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // "too-large" or the API error itself; translated when shown.
+  const [error, setError] = useState<unknown>(null);
 
   function choose(selected: File | undefined) {
     setError(null);
     if (!selected) return;
     if (selected.size > MAX_MB * 1024 * 1024) {
-      setError(t("fileTooLarge", { mb: MAX_MB }));
+      setError("too-large");
       return;
     }
     setFile(selected);
@@ -46,7 +47,7 @@ export default function UploadForm({ onUploaded }: { onUploaded: (job: Job) => v
       if (inputRef.current) inputRef.current.value = "";
       onUploaded(job);
     } catch (err) {
-      setError(errorText(err, t));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -55,9 +56,9 @@ export default function UploadForm({ onUploaded }: { onUploaded: (job: Job) => v
   return (
     <form className="card" onSubmit={submit}>
       <h2>{t("uploadTitle")}</h2>
-      {error && (
+      {error !== null && (
         <div className="alert error" role="alert">
-          {error}
+          {error === "too-large" ? t("fileTooLarge", { mb: MAX_MB }) : errorText(error, t)}
         </div>
       )}
       <div
